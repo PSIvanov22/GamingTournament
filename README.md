@@ -56,7 +56,7 @@ GamingTournament/
 
 ### Изисквания
 - [.NET 9 SDK](https://dotnet.microsoft.com/download)
-- SQL Server или SQL Server LocalDB
+- SQL Server Express (инстанция `SQLEXPRESS`) — основната база; **или** нищо, ако се ползва SQLite (виж по-долу)
 - Rider, Visual Studio или друга среда за .NET (по желание)
 
 ### Стъпки
@@ -67,12 +67,21 @@ GamingTournament/
    cd GamingTournament/GamingTournament
    ```
 
-2. Провери connection string-а в `appsettings.json` и го промени, ако ползваш друг сървър:
+2. Избор на база — ключът `DatabaseProvider` в `appsettings.json`:
+
+   | Стойност | База | Как се създава |
+   |---|---|---|
+   | `SqlServer` (по подразбиране) | `localhost\SQLEXPRESS`, база `GamingTournament` | EF Core миграции (`MigrateAsync`) |
+   | `Sqlite` | файл `gamingtournament.db` до проекта | директно от моделите (`EnsureCreated`) |
+
+   **Без SQL Server на компютъра:** създай до `appsettings.json` файл `appsettings.Local.json` със съдържание
    ```json
-   "ConnectionStrings": {
-     "DefaultConnection": "Server=(localdb)\\MSSQLLocalDB;Database=GamingTournament;Trusted_Connection=True;TrustServerCertificate=True;"
-   }
+   { "DatabaseProvider": "Sqlite" }
    ```
+   Файлът е в `.gitignore`, затова не влиза в Git и не сменя базата на другите.
+   Там може да се смени и connection string-ът (`ConnectionStrings:SqlServer`), ако сървърът е друг.
+
+   Новите миграции (`dotnet ef migrations add ...`) се правят **само** с `SqlServer`.
 
 3. Стартирай приложението:
    ```
@@ -81,7 +90,7 @@ GamingTournament/
 
 4. Отвори адреса, който се показва в конзолата (по подразбиране `http://localhost:5222`).
 
-При първо стартиране приложението **автоматично създава базата и прилага миграциите**, после попълва начални данни: няколко отбора, играчи, треньори, турнири, заявки и мачове. Данните се добавят само ако базата още няма отбори.
+При първо стартиране приложението **автоматично създава базата** (SQL Server: прилага миграциите), после попълва начални данни: няколко отбора, играчи, треньори, турнири, заявки и мачове. Данните се добавят само ако базата още няма отбори.
 
 ## Администраторски акаунт
 

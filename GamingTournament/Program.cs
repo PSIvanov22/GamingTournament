@@ -31,14 +31,36 @@ builder.Host.UseSerilog((hostContext, configuration) =>
             "{Message:lj}{NewLine}{Exception}");
 });
 
-var connectionString =
-    builder.Configuration.GetConnectionString(
-        "DefaultConnection"
-    );
+// Лични настройки, които не влизат в Git (виж .gitignore).
+// Пример: { "DatabaseProvider": "Sqlite" } - за компютър без SQL Server
+builder.Configuration.AddJsonFile(
+    "appsettings.Local.json",
+    optional: true,
+    reloadOnChange: true);
+
+// "SqlServer" (по подразбиране) или "Sqlite"
+string databaseProvider =
+    builder.Configuration["DatabaseProvider"] ?? "SqlServer";
+
+bool useSqlite = string.Equals(
+    databaseProvider,
+    "Sqlite",
+    StringComparison.OrdinalIgnoreCase);
 
 builder.Services.AddDbContext<ApplicationDbContext>(
     options =>
-        options.UseSqlite(connectionString)
+    {
+        if (useSqlite)
+        {
+            options.UseSqlite(
+                builder.Configuration.GetConnectionString("Sqlite"));
+        }
+        else
+        {
+            options.UseSqlServer(
+                builder.Configuration.GetConnectionString("SqlServer"));
+        }
+    }
 );
 
 builder.Services
@@ -66,18 +88,27 @@ using (IServiceScope scope = app.Services.CreateScope())
 {
     IServiceProvider services = scope.ServiceProvider;
 
-    // Създава базата и таблиците от моделите
-    // (миграциите са за SQL Server и не са съвместими със SQLite)
     ApplicationDbContext context =
         services.GetRequiredService<
             ApplicationDbContext
         >();
 
-    await context.Database.EnsureCreatedAsync();
+    if (useSqlite)
+    {
+        // SQLite: таблиците се създават директно от моделите
+        // (миграциите са писани за SQL Server)
+        await context.Database.EnsureCreatedAsync();
 
-    // EnsureCreated не добавя нови таблици към вече съществуваща
-    // база, затова журналът на грешките се създава отделно
-    await DatabaseUpgrades.EnsureErrorLogsTableAsync(context);
+        // EnsureCreated не добавя нови таблици към вече съществуваща
+        // база, затова журналът на грешките се създава отделно
+        await DatabaseUpgrades.EnsureErrorLogsTableAsync(context);
+    }
+    else
+    {
+        // SQL Server: създава базата и прилага всички миграции,
+        // които още не са приложени
+        await context.Database.MigrateAsync();
+    }
 
     RoleManager<IdentityRole> roleManager =
         services.GetRequiredService<

@@ -11,6 +11,10 @@
         <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="9.0.0"/>
         <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="9.0.0"/>
         <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="9.0.0"/>
+
+        <!-- Две бази: SQL Server (основна, с миграции) и SQLite (без инсталация).
+             Коя се ползва - "DatabaseProvider" в appsettings.json -->
+        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.0"/>
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.0"/>
         <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.0"/>
 
@@ -23,8 +27,4 @@
         <PackageReference Include="ClosedXML" Version="0.105.1"/>
     </ItemGroup>
 
-    <ItemGroup>
-        <Compile Remove="Data\Migrations\**" />
-    </ItemGroup>
-    
 </Project>

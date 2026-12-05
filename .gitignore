@@ -485,3 +485,10 @@ $RECYCLE.BIN/
 
 # Serilog файлове с логове
 GamingTournament/logs/
+
+# Локални файлове: SQLite база и лични настройки
+*.db
+*.db-shm
+*.db-wal
+appsettings.Local.json
+
