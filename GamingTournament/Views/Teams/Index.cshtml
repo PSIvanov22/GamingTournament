@@ -1,4 +1,4 @@
-﻿@model List<GamingTournament.Models.Team>
+@model List<GamingTournament.Models.Team>
 
 @{
     ViewData["Title"] = "Отбори";
@@ -22,6 +22,9 @@
 
     int currentPage = ViewBag.CurrentPage ?? 1;
     int totalPages = ViewBag.TotalPages ?? 0;
+
+    string? search = ViewBag.Search as string;
+    string? sort = ViewBag.Sort as string;
 }
 
 <h1 class="page-title">Отбори</h1>
@@ -63,10 +66,48 @@
     </p>
 }
 
+@* method="get": търсенето и подредбата отиват в адреса *@
+<form asp-controller="Teams"
+      asp-action="Index"
+      method="get"
+      class="row g-2 align-items-end mb-3">
+
+    <div class="col-md-4">
+        <label class="form-label" for="search">Име или държава</label>
+        <input id="search"
+               name="search"
+               value="@search"
+               placeholder="напр. България"
+               class="form-control" />
+    </div>
+
+    <div class="col-md-3">
+        <label class="form-label" for="sort">Подреди</label>
+        <select id="sort" name="sort" class="form-select">
+            <option value="">Име: А → Я</option>
+            <option value="name_desc" selected="@(sort == "name_desc")">Име: Я → А</option>
+            <option value="year" selected="@(sort == "year")">Година: стари първо</option>
+            <option value="year_desc" selected="@(sort == "year_desc")">Година: нови първо</option>
+        </select>
+    </div>
+
+    <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">
+            Търси
+        </button>
+
+        <a asp-controller="Teams"
+           asp-action="Index"
+           class="btn btn-outline-secondary">
+            Изчисти
+        </a>
+    </div>
+</form>
+
 @if (Model.Count == 0)
 {
     <div class="alert alert-info">
-        Все още няма създадени отбори.
+        Няма отбори по тези критерии.
     </div>
 }
 else
@@ -125,9 +166,25 @@ else
                 <td>
                     @if (User.IsInRole("Admin"))
                     {
-                        <span class="text-muted">
-                            Администратор
-                        </span>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a asp-controller="Teams"
+                               asp-action="Edit"
+                               asp-route-id="@team.Id"
+                               class="btn btn-outline-primary btn-sm">
+                                Редактирай
+                            </a>
+
+                            <form asp-controller="Teams"
+                                  asp-action="Delete"
+                                  asp-route-id="@team.Id"
+                                  method="post"
+                                  onsubmit="return confirm('Да изтрия ли отбора? Играчите ще останат без отбор.');">
+                                <button type="submit"
+                                        class="btn btn-outline-danger btn-sm">
+                                    Изтрий
+                                </button>
+                            </form>
+                        </div>
                     }
                     else if (User.Identity != null &&
                              User.Identity.IsAuthenticated)
@@ -243,6 +300,8 @@ else
                     <a class="page-link"
                        asp-controller="Teams"
                        asp-action="Index"
+                       asp-route-search="@search"
+                       asp-route-sort="@sort"
                        asp-route-page="@(currentPage - 1)">
                         Назад
                     </a>
@@ -254,6 +313,8 @@ else
                         <a class="page-link"
                            asp-controller="Teams"
                            asp-action="Index"
+                           asp-route-search="@search"
+                           asp-route-sort="@sort"
                            asp-route-page="@i">
                             @i
                         </a>
@@ -264,6 +325,8 @@ else
                     <a class="page-link"
                        asp-controller="Teams"
                        asp-action="Index"
+                       asp-route-search="@search"
+                       asp-route-sort="@sort"
                        asp-route-page="@(currentPage + 1)">
                         Напред
                     </a>

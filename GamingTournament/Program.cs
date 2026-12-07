@@ -75,7 +75,22 @@ builder.Services
         options.Password.RequiredLength = 6;
     })
     .AddRoles<IdentityRole>()
+    // нашият UserManager: всеки нов потребител получава роля Player
+    .AddUserManager<PlayerUserManager>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
+
+// Без достъп (напр. админ натиска "Кандидатствай"): вместо пренасочване
+// към английската страница на Identity връщаме код 403, а
+// UseStatusCodePagesWithReExecute (по-долу) показва нашата страница
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+
+        return Task.CompletedTask;
+    };
+});
 
 builder.Services.AddControllersWithViews();
 
@@ -120,11 +135,12 @@ using (IServiceScope scope = app.Services.CreateScope())
             UserManager<ApplicationUser>
         >();
 
-    // Играч е всеки влязъл потребител, който не е Admin,
-    // затова роля "Player" не е нужна
+    // Две роли: администратор и играч.
+    // Треньорът не е роля - това е играч, записан в Teams.CoachId
     string[] roles =
     {
-        "Admin"
+        "Admin",
+        "Player"
     };
 
     foreach (string role in roles)
@@ -167,6 +183,13 @@ using (IServiceScope scope = app.Services.CreateScope())
                 adminUser,
                 "Admin"
             );
+
+            // PlayerUserManager.CreateAsync даде роля Player и на
+            // админа - той не е играч, затова я махаме
+            await userManager.RemoveFromRoleAsync(
+                adminUser,
+                "Player"
+            );
         }
     }
     else
@@ -189,6 +212,26 @@ using (IServiceScope scope = app.Services.CreateScope())
     // Начални данни: отбори, играчи, треньори, заявки, мачове.
     // Само ако базата още няма отбори
     await SeedData.SeedAsync(context, userManager);
+
+    // База, създадена преди ролята Player: старите потребители
+    // нямат роля. Всеки, който не е Admin, получава Player.
+    // При следващо стартиране всички вече имат роля - нищо не се прави
+    List<ApplicationUser> allUsers =
+        await userManager.Users.ToListAsync();
+
+    foreach (ApplicationUser user in allUsers)
+    {
+        bool isAdmin =
+            await userManager.IsInRoleAsync(user, "Admin");
+
+        bool isPlayer =
+            await userManager.IsInRoleAsync(user, "Player");
+
+        if (!isAdmin && !isPlayer)
+        {
+            await userManager.AddToRoleAsync(user, "Player");
+        }
+    }
 }
 
 // Първият middleware: хваща всяка необработена грешка, записва я във

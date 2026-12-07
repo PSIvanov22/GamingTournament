@@ -96,20 +96,41 @@ else
                 @if (User.IsInRole("Admin"))
                 {
                     <td>
-                        @* only for a tournament without matches yet *@
-                        @if (tournament.Matches.Count == 0)
-                        {
+                        <div class="d-flex flex-wrap gap-2">
+                            <a asp-controller="Tournaments"
+                               asp-action="Edit"
+                               asp-route-id="@tournament.Id"
+                               class="btn btn-outline-primary btn-sm">
+                                Редактирай
+                            </a>
+
+                            @* only for a tournament without matches yet *@
+                            @if (tournament.Matches.Count == 0)
+                            {
+                                <form asp-controller="Tournaments"
+                                      asp-action="GenerateMatches"
+                                      asp-route-id="@tournament.Id"
+                                      method="post"
+                                      onsubmit="return confirm('Да генерирам ли програма за всички отбори?');">
+                                    <button type="submit"
+                                            class="btn btn-success btn-sm">
+                                        Генерирай мачове
+                                    </button>
+                                </form>
+                            }
+
+                            @* POST-форма, не линк: изтриването променя данни *@
                             <form asp-controller="Tournaments"
-                                  asp-action="GenerateMatches"
+                                  asp-action="Delete"
                                   asp-route-id="@tournament.Id"
                                   method="post"
-                                  onsubmit="return confirm('Да генерирам ли програма за всички отбори?');">
+                                  onsubmit="return confirm('Да изтрия ли турнира?');">
                                 <button type="submit"
-                                        class="btn btn-success btn-sm">
-                                    Генерирай мачове
+                                        class="btn btn-outline-danger btn-sm">
+                                    Изтрий
                                 </button>
                             </form>
-                        }
+                        </div>
                     </td>
                 }
             </tr>

@@ -97,6 +97,140 @@ public class TournamentsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [Authorize(Roles = "Admin")]
+    [HttpGet]
+    public async Task<IActionResult> Edit(int id)
+    {
+        Tournament? tournament = await _context.Tournaments
+            .FindAsync(id);
+
+        if (tournament == null)
+        {
+            return NotFound();
+        }
+
+        return View(tournament);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(
+        int id,
+        // Bind: като в Create, плюс Id - кой турнир редактираме
+        [Bind("Id,Name,Game,StartDate,EndDate")] Tournament tournament)
+    {
+        // id от адреса и Id от формата трябва да съвпадат
+        if (id != tournament.Id)
+        {
+            return NotFound();
+        }
+
+        bool exists = await _context.Tournaments
+            .AnyAsync(item => item.Id == id);
+
+        if (!exists)
+        {
+            return NotFound();
+        }
+
+        if (tournament.EndDate < tournament.StartDate)
+        {
+            ModelState.AddModelError(
+                nameof(tournament.EndDate),
+                "Краят не може да е преди началото.");
+        }
+
+        // името е заето от ДРУГ турнир. Без "item.Id != id"
+        // турнирът би "конфликтвал" със самия себе си
+        bool nameTaken = await _context.Tournaments
+            .AnyAsync(item =>
+                item.Name == tournament.Name &&
+                item.Id != id);
+
+        if (nameTaken)
+        {
+            ModelState.AddModelError(
+                nameof(tournament.Name),
+                "Вече има турнир с това име.");
+        }
+
+        // новите дати не трябва да оставят мачове извън турнира.
+        // EndDate е целият последен ден, затова сравняваме с .AddDays(1)
+        DateTime start = tournament.StartDate.Date;
+        DateTime endExclusive = tournament.EndDate.Date.AddDays(1);
+
+        bool matchesOutside = await _context.Matches
+            .AnyAsync(match =>
+                match.TournamentId == id &&
+                (match.ScheduledOn < start ||
+                 match.ScheduledOn >= endExclusive));
+
+        if (matchesOutside)
+        {
+            ModelState.AddModelError(
+                string.Empty,
+                "Има мачове извън новите дати. " +
+                "Първо преместете или изтрийте тези мачове.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return View(tournament);
+        }
+
+        // Update: EF маркира всички полета като променени
+        // и при SaveChanges изпраща UPDATE по Id
+        _context.Tournaments.Update(tournament);
+
+        await _context.SaveChangesAsync();
+
+        TempData["SuccessMessage"] =
+            "Турнирът беше редактиран успешно.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    // Само POST с токен: GET-линк за изтриване може да бъде извикан
+    // от чужд сайт (<img src=".../Delete/1">) без знанието на админа
+    [Authorize(Roles = "Admin")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        Tournament? tournament = await _context.Tournaments
+            .FindAsync(id);
+
+        if (tournament == null)
+        {
+            return NotFound();
+        }
+
+        // FK Matches -> Tournaments е NO ACTION: базата няма да позволи
+        // изтриване. Проверяваме по-рано, за да има ясно съобщение,
+        // а не страница 500
+        bool hasMatches = await _context.Matches
+            .AnyAsync(match => match.TournamentId == id);
+
+        if (hasMatches)
+        {
+            TempData["ErrorMessage"] =
+                $"Турнирът \"{tournament.Name}\" има мачове и не може " +
+                "да бъде изтрит.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        _context.Tournaments.Remove(tournament);
+
+        await _context.SaveChangesAsync();
+
+        TempData["SuccessMessage"] =
+            "Турнирът беше изтрит.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
     // Създава програмата "всеки срещу всеки" за всички отбори.
     // Критична операция с транзакция: ако един кръг не може да се
     // запише (например отбор има друг мач в същия час), се връщат

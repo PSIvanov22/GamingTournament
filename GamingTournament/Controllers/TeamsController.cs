@@ -28,11 +28,41 @@ public class TeamsController : Controller
     }
 
     [AllowAnonymous]
-    public async Task<IActionResult> Index(int page = 1)
+    // Пример: /Teams?search=a&sort=year_desc&page=1
+    public async Task<IActionResult> Index(
+        string? search,
+        string? sort,
+        int page = 1)
     {
         const int pageSize = 5;
 
-        int totalTeams = await _context.Teams.CountAsync();
+        // заявката се сглобява на части (виж MatchesController.Index)
+        IQueryable<Team> query = _context.Teams;
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            search = search.Trim();
+
+            query = query.Where(team =>
+                team.Name.Contains(search) ||
+                (team.Country != null && team.Country.Contains(search)));
+        }
+
+        // ThenBy(Name): при еднаква година редът е стабилен,
+        // иначе страниците могат да се застъпват
+        query = sort switch
+        {
+            "name_desc" => query.OrderByDescending(team => team.Name),
+            "year" => query
+                .OrderBy(team => team.FoundedYear)
+                .ThenBy(team => team.Name),
+            "year_desc" => query
+                .OrderByDescending(team => team.FoundedYear)
+                .ThenBy(team => team.Name),
+            _ => query.OrderBy(team => team.Name)
+        };
+
+        int totalTeams = await query.CountAsync();
 
         // round up: 6 teams / 5 per page -> 2 pages, not 1
         int totalPages = (totalTeams + pageSize - 1) / pageSize;
@@ -51,10 +81,9 @@ public class TeamsController : Controller
 
         // OrderBy before Skip/Take, otherwise the DB may return
         // rows in any order and pages would overlap
-        List<Team> teams = await _context.Teams
+        List<Team> teams = await query
             .Include(team => team.Members)
             .Include(team => team.Coach)
-            .OrderBy(team => team.Name)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
@@ -115,6 +144,8 @@ public class TeamsController : Controller
         ViewBag.RequestedCoachTeamIds =
             requestedCoachTeamIds;
 
+        ViewBag.Search = search;
+        ViewBag.Sort = sort;
         ViewBag.CurrentPage = page;
         ViewBag.TotalPages = totalPages;
 
@@ -132,7 +163,8 @@ public class TeamsController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(
-        Team team)
+        // Bind: без CoachId - треньор се назначава само чрез заявка
+        [Bind("Name,Country,FoundedYear")] Team team)
     {
         // Name is UNIQUE in the database - without this check
         // a duplicate would crash on SaveChanges
@@ -161,17 +193,120 @@ public class TeamsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    [Authorize]
+    [Authorize(Roles = "Admin")]
+    [HttpGet]
+    public async Task<IActionResult> Edit(int id)
+    {
+        Team? team = await _context.Teams.FindAsync(id);
+
+        if (team == null)
+        {
+            return NotFound();
+        }
+
+        return View(team);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(
+        int id,
+        // без CoachId - треньорът се сменя само чрез заявки
+        [Bind("Id,Name,Country,FoundedYear")] Team team)
+    {
+        if (id != team.Id)
+        {
+            return NotFound();
+        }
+
+        // зареждаме записа от базата и копираме само 3-те полета.
+        // _context.Update(team) би записал CoachId = null,
+        // защото формата не изпраща CoachId -> треньорът ще изчезне
+        Team? existing = await _context.Teams.FindAsync(id);
+
+        if (existing == null)
+        {
+            return NotFound();
+        }
+
+        bool nameTaken = await _context.Teams
+            .AnyAsync(item =>
+                item.Name == team.Name &&
+                item.Id != id);
+
+        if (nameTaken)
+        {
+            ModelState.AddModelError(
+                nameof(team.Name),
+                "Вече има отбор с това име.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return View(team);
+        }
+
+        existing.Name = team.Name;
+        existing.Country = team.Country;
+        existing.FoundedYear = team.FoundedYear;
+
+        // existing се следи от EF: SaveChanges намира промените сам
+        await _context.SaveChangesAsync();
+
+        TempData["SuccessMessage"] =
+            "Отборът беше редактиран успешно.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        Team? team = await _context.Teams.FindAsync(id);
+
+        if (team == null)
+        {
+            return NotFound();
+        }
+
+        // мачовете пазят историята: FK Matches -> Teams е NO ACTION
+        bool hasMatches = await _context.Matches
+            .AnyAsync(match =>
+                match.HomeTeamId == id ||
+                match.AwayTeamId == id);
+
+        if (hasMatches)
+        {
+            TempData["ErrorMessage"] =
+                $"Отборът \"{team.Name}\" има мачове и не може " +
+                "да бъде изтрит.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        // базата довършва сама:
+        // играчите -> TeamId = NULL (SET NULL),
+        // заявките към отбора се изтриват (CASCADE)
+        _context.Teams.Remove(team);
+
+        await _context.SaveChangesAsync();
+
+        TempData["SuccessMessage"] =
+            "Отборът беше изтрит.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    // само играч: админът получава 403 (страницата Forbidden)
+    [Authorize(Roles = "Player")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Apply(
         int teamId)
     {
-        if (User.IsInRole("Admin"))
-        {
-            return Forbid();
-        }
-
         ApplicationUser? player =
             await _userManager.GetUserAsync(User);
 
@@ -388,17 +523,12 @@ public class TeamsController : Controller
         return RedirectToAction(nameof(Requests));
     }
 
-    [Authorize]
+    [Authorize(Roles = "Player")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ApplyCoach(
         int teamId)
     {
-        if (User.IsInRole("Admin"))
-        {
-            return Forbid();
-        }
-
         ApplicationUser? player =
             await _userManager.GetUserAsync(User);
 

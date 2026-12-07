@@ -1,0 +1,70 @@
+@model GamingTournament.Models.Tournament
+
+@{
+    ViewData["Title"] = "Редактиране на турнир";
+}
+
+<h1>Редактиране на турнир</h1>
+
+<hr />
+
+<div class="row">
+    <div class="col-md-6">
+
+        <form asp-controller="Tournaments"
+              asp-action="Edit"
+              asp-route-id="@Model.Id"
+              method="post">
+
+            @* грешки без конкретно поле (мачове извън датите) *@
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger">
+            </div>
+
+            @* кой турнир редактираме - не се показва, но се изпраща *@
+            <input type="hidden" asp-for="Id" />
+
+            <div class="mb-3">
+                <label asp-for="Name" class="form-label"></label>
+                <input asp-for="Name" class="form-control" />
+                <span asp-validation-for="Name" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Game" class="form-label"></label>
+                <input asp-for="Game" class="form-control" />
+                <span asp-validation-for="Game" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="StartDate" class="form-label"></label>
+                <input asp-for="StartDate" class="form-control" />
+                <span asp-validation-for="StartDate" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="EndDate" class="form-label"></label>
+                <input asp-for="EndDate" class="form-control" />
+                <span asp-validation-for="EndDate" class="text-danger"></span>
+            </div>
+
+            <button type="submit"
+                    class="btn btn-success">
+                Запиши
+            </button>
+
+            <a asp-controller="Tournaments"
+               asp-action="Index"
+               class="btn btn-secondary">
+                Назад
+            </a>
+
+        </form>
+
+    </div>
+</div>
+
+@section Scripts
+{
+    <partial name="_ValidationScriptsPartial" />
+}

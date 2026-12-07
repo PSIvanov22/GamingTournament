@@ -2,6 +2,16 @@
 
 @{
     ViewData["Title"] = "Мачове";
+
+    // текущите филтри от контролера (null = не е избран)
+    int? tournamentId = ViewBag.TournamentId as int?;
+    MatchStatus? status = ViewBag.Status as MatchStatus?;
+    string? search = ViewBag.Search as string;
+    string? sort = ViewBag.Sort as string;
+
+    int currentPage = ViewBag.CurrentPage ?? 1;
+    int totalPages = ViewBag.TotalPages ?? 0;
+    int totalMatches = ViewBag.TotalMatches ?? 0;
 }
 
 <h1 class="page-title">Мачове</h1>
@@ -31,14 +41,74 @@
     </p>
 }
 
+@* method="get": филтрите отиват в адреса (?tournamentId=1&status=...),
+   страницата може да се презареди или да се изпрати като линк *@
+<form asp-controller="Matches"
+      asp-action="Index"
+      method="get"
+      class="row g-2 align-items-end mb-3">
+
+    <div class="col-md-3">
+        <label class="form-label" for="tournamentId">Турнир</label>
+        <select id="tournamentId"
+                name="tournamentId"
+                asp-items="ViewBag.Tournaments"
+                class="form-select">
+            <option value="">-- всички --</option>
+        </select>
+    </div>
+
+    <div class="col-md-2">
+        <label class="form-label" for="status">Статус</label>
+        <select id="status" name="status" class="form-select">
+            <option value="">-- всички --</option>
+            <option value="Scheduled" selected="@(status == MatchStatus.Scheduled)">Предстоящ</option>
+            <option value="Finished" selected="@(status == MatchStatus.Finished)">Приключил</option>
+            <option value="Cancelled" selected="@(status == MatchStatus.Cancelled)">Отменен</option>
+        </select>
+    </div>
+
+    <div class="col-md-3">
+        <label class="form-label" for="search">Отбор</label>
+        <input id="search"
+               name="search"
+               value="@search"
+               placeholder="напр. Wolves"
+               class="form-control" />
+    </div>
+
+    <div class="col-md-2">
+        <label class="form-label" for="sort">Подреди</label>
+        <select id="sort" name="sort" class="form-select">
+            <option value="">Първо предстоящите</option>
+            <option value="date" selected="@(sort == "date")">Дата: стари първо</option>
+            <option value="date_desc" selected="@(sort == "date_desc")">Дата: нови първо</option>
+        </select>
+    </div>
+
+    <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">
+            Филтрирай
+        </button>
+
+        <a asp-controller="Matches"
+           asp-action="Index"
+           class="btn btn-outline-secondary">
+            Изчисти
+        </a>
+    </div>
+</form>
+
 @if (Model.Count == 0)
 {
     <div class="alert alert-info">
-        Все още няма създадени мачове.
+        Няма мачове по тези критерии.
     </div>
 }
 else
 {
+    <p class="text-muted">Намерени мачове: @totalMatches</p>
+
     <div class="table-card table-responsive">
     <table class="table table-hover align-middle">
         <thead>
@@ -129,14 +199,21 @@ else
                 @if (User.IsInRole("Admin"))
                 {
                     <td>
-                        @if (match.Status == MatchStatus.Scheduled)
-                        {
-                            <div class="d-flex gap-2">
+                        <div class="d-flex flex-wrap gap-2">
+                            @if (match.Status == MatchStatus.Scheduled)
+                            {
                                 <a asp-controller="Matches"
                                    asp-action="Result"
                                    asp-route-id="@match.Id"
                                    class="btn btn-success btn-sm">
                                     Въведи резултат
+                                </a>
+
+                                <a asp-controller="Matches"
+                                   asp-action="Edit"
+                                   asp-route-id="@match.Id"
+                                   class="btn btn-outline-primary btn-sm">
+                                    Редактирай
                                 </a>
 
                                 <form asp-controller="Matches"
@@ -152,8 +229,23 @@ else
                                         Отмени
                                     </button>
                                 </form>
-                            </div>
-                        }
+                            }
+
+                            @* сиграният мач е история - не се трие *@
+                            @if (match.Status != MatchStatus.Finished)
+                            {
+                                <form asp-controller="Matches"
+                                      asp-action="Delete"
+                                      asp-route-id="@match.Id"
+                                      method="post"
+                                      onsubmit="return confirm('Да изтрия ли мача?');">
+                                    <button type="submit"
+                                            class="btn btn-outline-danger btn-sm">
+                                        Изтрий
+                                    </button>
+                                </form>
+                            }
+                        </div>
                     </td>
                 }
             </tr>
@@ -161,4 +253,55 @@ else
         </tbody>
     </table>
     </div>
+
+    @* всяка връзка носи и филтрите - иначе "страница 2"
+       би показала страница 2 от ВСИЧКИ мачове *@
+    @if (totalPages > 1)
+    {
+        <nav>
+            <ul class="pagination">
+                <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+                    <a class="page-link"
+                       asp-controller="Matches"
+                       asp-action="Index"
+                       asp-route-tournamentId="@tournamentId"
+                       asp-route-status="@status"
+                       asp-route-search="@search"
+                       asp-route-sort="@sort"
+                       asp-route-page="@(currentPage - 1)">
+                        Назад
+                    </a>
+                </li>
+
+                @for (int i = 1; i <= totalPages; i++)
+                {
+                    <li class="page-item @(i == currentPage ? "active" : "")">
+                        <a class="page-link"
+                           asp-controller="Matches"
+                           asp-action="Index"
+                           asp-route-tournamentId="@tournamentId"
+                           asp-route-status="@status"
+                           asp-route-search="@search"
+                           asp-route-sort="@sort"
+                           asp-route-page="@i">
+                            @i
+                        </a>
+                    </li>
+                }
+
+                <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
+                    <a class="page-link"
+                       asp-controller="Matches"
+                       asp-action="Index"
+                       asp-route-tournamentId="@tournamentId"
+                       asp-route-status="@status"
+                       asp-route-search="@search"
+                       asp-route-sort="@sort"
+                       asp-route-page="@(currentPage + 1)">
+                        Напред
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    }
 }
