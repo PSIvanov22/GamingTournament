@@ -167,6 +167,79 @@ public class MatchesControllerTests : IDisposable
             (await _context.Matches.FindAsync(match.Id))!.Status);
     }
 
+    // Edit without changing the time: the match must not "occupy"
+    // its own time slot (excludeMatchId in ValidateMatchAsync)
+    [Fact]
+    public async Task Edit_SameTime_DoesNotConflictWithItself()
+    {
+        var (tournament, a, b) = SeedBasics();
+        var match = new Match
+        {
+            TournamentId = tournament.Id,
+            HomeTeamId = a.Id, AwayTeamId = b.Id,
+            ScheduledOn = new DateTime(2026, 1, 5, 18, 0, 0)
+        };
+        _context.Matches.Add(match);
+        _context.SaveChanges();
+
+        // same teams and time, only home and away are swapped
+        var model = new MatchCreateViewModel
+        {
+            TournamentId = tournament.Id,
+            HomeTeamId = b.Id,
+            AwayTeamId = a.Id,
+            ScheduledOn = match.ScheduledOn
+        };
+
+        var controller = CreateController();
+        var result = await controller.Edit(match.Id, model);
+
+        Assert.IsType<RedirectToActionResult>(result);
+        Assert.True(controller.ModelState.IsValid);
+        Assert.Equal(b.Id,
+            (await _context.Matches.FindAsync(match.Id))!.HomeTeamId);
+    }
+
+    [Fact]
+    public async Task Delete_FinishedMatch_IsNotDeleted()
+    {
+        var (tournament, a, b) = SeedBasics();
+        var match = new Match
+        {
+            TournamentId = tournament.Id,
+            HomeTeamId = a.Id, AwayTeamId = b.Id,
+            ScheduledOn = new DateTime(2026, 1, 5, 18, 0, 0),
+            HomeScore = 2, AwayScore = 1,
+            Status = MatchStatus.Finished
+        };
+        _context.Matches.Add(match);
+        _context.SaveChanges();
+
+        var controller = CreateController();
+        await controller.Delete(match.Id);
+
+        Assert.NotNull(controller.TempData["ErrorMessage"]);
+        Assert.Equal(1, await _context.Matches.CountAsync());
+    }
+
+    [Fact]
+    public async Task Delete_ScheduledMatch_IsDeleted()
+    {
+        var (tournament, a, b) = SeedBasics();
+        var match = new Match
+        {
+            TournamentId = tournament.Id,
+            HomeTeamId = a.Id, AwayTeamId = b.Id,
+            ScheduledOn = new DateTime(2026, 1, 5, 18, 0, 0)
+        };
+        _context.Matches.Add(match);
+        _context.SaveChanges();
+
+        await CreateController().Delete(match.Id);
+
+        Assert.Equal(0, await _context.Matches.CountAsync());
+    }
+
     [Fact]
     public async Task Cancel_UnknownId_ReturnsNotFound()
     {

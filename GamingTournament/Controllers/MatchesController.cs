@@ -160,7 +160,7 @@ public class MatchesController : Controller
     }
 
     // Редактира се само предстоящ мач: сменят се отборите, турнирът
-    // или датата. Сигран мач е история, отменен - вече не е в програмата
+    // или датата. Изигран мач е история, отменен - вече не е в програмата
     [Authorize(Roles = "Admin")]
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
@@ -247,7 +247,7 @@ public class MatchesController : Controller
     }
 
     // Изтрива се предстоящ или отменен мач.
-    // Сигран мач остава - от него зависят класиране и справки
+    // Изигран мач остава - от него зависят класиране и справки
     [Authorize(Roles = "Admin")]
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -263,7 +263,7 @@ public class MatchesController : Controller
         if (match.Status == MatchStatus.Finished)
         {
             TempData["ErrorMessage"] =
-                "Сигран мач не може да бъде изтрит.";
+                "Изигран мач не може да бъде изтрит.";
 
             return RedirectToAction(nameof(Index));
         }
@@ -473,7 +473,7 @@ public class MatchesController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    // dropdown data for Create (GET and failed POST)
+    // dropdown data for Create and Edit (GET and failed POST)
     private async Task FillTeamsAsync()
     {
         List<Team> teams = await _context.Teams

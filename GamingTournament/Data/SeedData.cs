@@ -64,22 +64,22 @@ public static class SeedData
         // every member got into the team through an approved request,
         // so the history matches what the app would have produced
         context.TeamJoinRequests.AddRange(
-            JoinRequest(ivan, wolves, "Approved", now.AddDays(-30)),
-            JoinRequest(georgi, wolves, "Approved", now.AddDays(-29)),
-            JoinRequest(maria, phoenix, "Approved", now.AddDays(-28)),
-            JoinRequest(nikolay, phoenix, "Approved", now.AddDays(-27)),
-            JoinRequest(elena, sharks, "Approved", now.AddDays(-26)),
-            JoinRequest(dimitar, titans, "Approved", now.AddDays(-25)),
+            JoinRequest(ivan, wolves, RequestStatus.Approved, now.AddDays(-30)),
+            JoinRequest(georgi, wolves, RequestStatus.Approved, now.AddDays(-29)),
+            JoinRequest(maria, phoenix, RequestStatus.Approved, now.AddDays(-28)),
+            JoinRequest(nikolay, phoenix, RequestStatus.Approved, now.AddDays(-27)),
+            JoinRequest(elena, sharks, RequestStatus.Approved, now.AddDays(-26)),
+            JoinRequest(dimitar, titans, RequestStatus.Approved, now.AddDays(-25)),
             // waiting for the admin - shows up on /Teams/Requests
-            JoinRequest(stefan, sharks, "Pending", now.AddDays(-2)),
-            JoinRequest(stefan, dragons, "Pending", now.AddDays(-1)),
-            JoinRequest(petya, wolves, "Rejected", now.AddDays(-10)));
+            JoinRequest(stefan, sharks, RequestStatus.Pending, now.AddDays(-2)),
+            JoinRequest(stefan, dragons, RequestStatus.Pending, now.AddDays(-1)),
+            JoinRequest(petya, wolves, RequestStatus.Rejected, now.AddDays(-10)));
 
         context.CoachRequests.AddRange(
-            CoachRequest(coachPetrov, wolves, "Approved", now.AddDays(-31)),
-            CoachRequest(coachIvanova, sharks, "Approved", now.AddDays(-31)),
+            CoachRequest(coachPetrov, wolves, RequestStatus.Approved, now.AddDays(-31)),
+            CoachRequest(coachIvanova, sharks, RequestStatus.Approved, now.AddDays(-31)),
             // waiting - shows up on /Teams/CoachRequests
-            CoachRequest(coachGeorgiev, phoenix, "Pending", now.AddDays(-3)));
+            CoachRequest(coachGeorgiev, phoenix, RequestStatus.Pending, now.AddDays(-3)));
 
         // dates relative to today, so "upcoming" stays upcoming
         // no matter when the database gets created

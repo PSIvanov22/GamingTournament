@@ -1,6 +1,6 @@
 namespace GamingTournament.Models;
 
-// everything the statistics page and both exports (PDF, Excel) show.
+// everything the statistics page and every export (PDF, Excel, CSV) show.
 // One object, so the page and the files can never disagree
 public class ReportData
 {

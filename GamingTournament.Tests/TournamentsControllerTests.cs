@@ -214,4 +214,43 @@ public class TournamentsControllerTests
         // only the match that existed before is left
         Assert.Equal(1, await db.Context.Matches.CountAsync());
     }
+
+    // a tournament with matches stays: they hold the results history
+    [Fact]
+    public async Task Delete_TournamentWithMatches_IsNotDeleted()
+    {
+        using TestDb db = new TestDb();
+
+        Tournament tournament = AddTournament(db, "Winter Cup", days: 10);
+        List<Team> teams = AddTeams(db, 2);
+
+        db.Context.Matches.Add(new Match
+        {
+            TournamentId = tournament.Id,
+            HomeTeamId = teams[0].Id,
+            AwayTeamId = teams[1].Id,
+            ScheduledOn = new DateTime(2026, 1, 2, 18, 0, 0)
+        });
+        db.Context.SaveChanges();
+
+        TournamentsController controller = CreateController(db);
+
+        IActionResult result = await controller.Delete(tournament.Id);
+
+        Assert.IsType<RedirectToActionResult>(result);
+        Assert.NotNull(controller.TempData["ErrorMessage"]);
+        Assert.Equal(1, await db.Context.Tournaments.CountAsync());
+    }
+
+    [Fact]
+    public async Task Delete_TournamentWithoutMatches_IsDeleted()
+    {
+        using TestDb db = new TestDb();
+
+        Tournament tournament = AddTournament(db, "Winter Cup", days: 10);
+
+        await CreateController(db).Delete(tournament.Id);
+
+        Assert.Equal(0, await db.Context.Tournaments.CountAsync());
+    }
 }

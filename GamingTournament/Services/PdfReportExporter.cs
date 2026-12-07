@@ -6,7 +6,7 @@ using static GamingTournament.Services.ReportFormatting;
 
 namespace GamingTournament.Services;
 
-// Стратегия "PDF" (QuestPDF). Кодът е на Петко от ReportExporter.ToPdf -
+// Стратегия "PDF" (QuestPDF). Кодът е на Петко (беше метод ToPdf) -
 // само е преместен в отделен клас, който изпълнява IReportExporter
 public class PdfReportExporter : IReportExporter
 {

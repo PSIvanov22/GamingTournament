@@ -111,7 +111,7 @@ public class TeamsController : Controller
                     (await _context.TeamJoinRequests
                         .Where(request =>
                             request.PlayerId == playerId &&
-                            request.Status == "Pending")
+                            request.Status == RequestStatus.Pending)
                         .Select(request => request.TeamId)
                         .ToListAsync())
                     .ToHashSet();
@@ -120,7 +120,7 @@ public class TeamsController : Controller
                     (await _context.CoachRequests
                         .Where(request =>
                             request.PlayerId == playerId &&
-                            request.Status == "Pending")
+                            request.Status == RequestStatus.Pending)
                         .Select(request => request.TeamId)
                         .ToListAsync())
                     .ToHashSet();
@@ -403,7 +403,7 @@ public class TeamsController : Controller
                 .AnyAsync(request =>
                     request.PlayerId == player.Id &&
                     request.TeamId == teamId &&
-                    request.Status == "Pending");
+                    request.Status == RequestStatus.Pending);
 
         if (requestExists)
         {
@@ -418,7 +418,7 @@ public class TeamsController : Controller
             {
                 PlayerId = player.Id,
                 TeamId = teamId,
-                Status = "Pending",
+                Status = RequestStatus.Pending,
                 CreatedOn = DateTime.Now
             };
 
@@ -441,7 +441,7 @@ public class TeamsController : Controller
                 .Include(request => request.Player)
                 .Include(request => request.Team)
                 .Where(request =>
-                    request.Status == "Pending")
+                    request.Status == RequestStatus.Pending)
                 .OrderBy(request =>
                     request.CreatedOn)
                 .ToListAsync();
@@ -466,7 +466,7 @@ public class TeamsController : Controller
             return NotFound();
         }
 
-        if (request.Status != "Pending")
+        if (request.Status != RequestStatus.Pending)
         {
             TempData["ErrorMessage"] =
                 "Тази заявка вече е обработена.";
@@ -483,7 +483,7 @@ public class TeamsController : Controller
 
         if (request.Player.TeamId != null)
         {
-            request.Status = "Rejected";
+            request.Status = RequestStatus.Rejected;
 
             await _context.SaveChangesAsync();
 
@@ -495,7 +495,7 @@ public class TeamsController : Controller
             );
         }
 
-        // Транзакция: двете записа вървят заедно - или играчът е в
+        // Транзакция: двата записа вървят заедно - или играчът е в
         // отбора И другите му заявки са отхвърлени, или нищо не се
         // променя. Без нея срив между тях оставя играч в отбора
         // с все още "чакащи" заявки към други отбори
@@ -505,7 +505,7 @@ public class TeamsController : Controller
         try
         {
             request.Player.TeamId = request.TeamId;
-            request.Status = "Approved";
+            request.Status = RequestStatus.Approved;
 
             await _context.SaveChangesAsync();
 
@@ -515,13 +515,27 @@ public class TeamsController : Controller
                         item.PlayerId ==
                         request.PlayerId &&
                         item.Id != request.Id &&
-                        item.Status == "Pending")
+                        item.Status == RequestStatus.Pending)
                     .ToListAsync();
 
             foreach (TeamJoinRequest otherRequest
                      in otherRequests)
             {
-                otherRequest.Status = "Rejected";
+                otherRequest.Status = RequestStatus.Rejected;
+            }
+
+            // Играч от отбор не може да бъде треньор - чакащите му
+            // заявки за треньор също отпадат (огледално на ApproveCoach)
+            List<CoachRequest> coachRequests =
+                await _context.CoachRequests
+                    .Where(item =>
+                        item.PlayerId == request.PlayerId &&
+                        item.Status == RequestStatus.Pending)
+                    .ToListAsync();
+
+            foreach (CoachRequest coachRequest in coachRequests)
+            {
+                coachRequest.Status = RequestStatus.Rejected;
             }
 
             await _context.SaveChangesAsync();
@@ -564,12 +578,19 @@ public class TeamsController : Controller
             return NotFound();
         }
 
-        if (request.Status == "Pending")
+        // страницата може да е стара: заявката вече е одобрена или
+        // отказана в друг раздел - не пишем "отказана", щом не е
+        if (request.Status != RequestStatus.Pending)
         {
-            request.Status = "Rejected";
+            TempData["ErrorMessage"] =
+                "Тази заявка вече е обработена.";
 
-            await _context.SaveChangesAsync();
+            return RedirectToAction(nameof(Requests));
         }
+
+        request.Status = RequestStatus.Rejected;
+
+        await _context.SaveChangesAsync();
 
         TempData["SuccessMessage"] =
             "Заявката беше отказана.";
@@ -633,7 +654,7 @@ public class TeamsController : Controller
                 .AnyAsync(request =>
                     request.PlayerId == player.Id &&
                     request.TeamId == teamId &&
-                    request.Status == "Pending");
+                    request.Status == RequestStatus.Pending);
 
         if (requestExists)
         {
@@ -669,7 +690,7 @@ public class TeamsController : Controller
                 .Include(request => request.Player)
                 .Include(request => request.Team)
                 .Where(request =>
-                    request.Status == "Pending")
+                    request.Status == RequestStatus.Pending)
                 .OrderBy(request =>
                     request.CreatedOn)
                 .ToListAsync();
@@ -697,7 +718,7 @@ public class TeamsController : Controller
             return NotFound();
         }
 
-        if (request.Status != "Pending")
+        if (request.Status != RequestStatus.Pending)
         {
             TempData["ErrorMessage"] =
                 "Тази заявка вече е обработена.";
@@ -716,7 +737,7 @@ public class TeamsController : Controller
             request.Player.TeamId != null ||
             isCoachElsewhere)
         {
-            request.Status = "Rejected";
+            request.Status = RequestStatus.Rejected;
 
             await _context.SaveChangesAsync();
 
@@ -737,7 +758,7 @@ public class TeamsController : Controller
         try
         {
             request.Team.CoachId = request.PlayerId;
-            request.Status = "Approved";
+            request.Status = RequestStatus.Approved;
 
             await _context.SaveChangesAsync();
 
@@ -747,7 +768,7 @@ public class TeamsController : Controller
                 await _context.CoachRequests
                     .Where(item =>
                         item.Id != request.Id &&
-                        item.Status == "Pending" &&
+                        item.Status == RequestStatus.Pending &&
                         (item.PlayerId == request.PlayerId ||
                          item.TeamId == request.TeamId))
                     .ToListAsync();
@@ -755,7 +776,7 @@ public class TeamsController : Controller
             foreach (CoachRequest otherRequest
                      in otherCoachRequests)
             {
-                otherRequest.Status = "Rejected";
+                otherRequest.Status = RequestStatus.Rejected;
             }
 
             // Треньорът не може да стане играч
@@ -763,13 +784,13 @@ public class TeamsController : Controller
                 await _context.TeamJoinRequests
                     .Where(item =>
                         item.PlayerId == request.PlayerId &&
-                        item.Status == "Pending")
+                        item.Status == RequestStatus.Pending)
                     .ToListAsync();
 
             foreach (TeamJoinRequest joinRequest
                      in joinRequests)
             {
-                joinRequest.Status = "Rejected";
+                joinRequest.Status = RequestStatus.Rejected;
             }
 
             await _context.SaveChangesAsync();
@@ -810,12 +831,18 @@ public class TeamsController : Controller
             return NotFound();
         }
 
-        if (request.Status == "Pending")
+        // същото като в Reject
+        if (request.Status != RequestStatus.Pending)
         {
-            request.Status = "Rejected";
+            TempData["ErrorMessage"] =
+                "Тази заявка вече е обработена.";
 
-            await _context.SaveChangesAsync();
+            return RedirectToAction(nameof(CoachRequests));
         }
+
+        request.Status = RequestStatus.Rejected;
+
+        await _context.SaveChangesAsync();
 
         TempData["SuccessMessage"] =
             "Заявката за треньор беше отказана.";

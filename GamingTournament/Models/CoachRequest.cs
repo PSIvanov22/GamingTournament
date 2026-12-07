@@ -16,7 +16,7 @@ public class CoachRequest
     public Team? Team { get; set; }
 
     [Required]
-    public string Status { get; set; } = "Pending";
+    public string Status { get; set; } = RequestStatus.Pending;
 
     public DateTime CreatedOn { get; set; } = DateTime.Now;
 }

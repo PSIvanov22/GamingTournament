@@ -4,7 +4,8 @@ using static GamingTournament.Services.ReportFormatting;
 
 namespace GamingTournament.Services;
 
-// Стратегия "Excel" (ClosedXML). Кодът е на Петко от ReportExporter.ToExcel
+// Стратегия "Excel" (ClosedXML). Кодът е на Петко (беше метод ToExcel),
+// само е преместен в отделен клас, който изпълнява IReportExporter
 public class ExcelReportExporter : IReportExporter
 {
     public string Format => "excel";

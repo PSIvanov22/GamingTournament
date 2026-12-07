@@ -240,9 +240,9 @@ public class ReportService : IReportService
             .Select(group => new RequestMonthStat
             {
                 Month = group.Key,
-                Approved = group.Count(item => item.Status == "Approved"),
-                Rejected = group.Count(item => item.Status == "Rejected"),
-                Pending = group.Count(item => item.Status == "Pending")
+                Approved = group.Count(item => item.Status == RequestStatus.Approved),
+                Rejected = group.Count(item => item.Status == RequestStatus.Rejected),
+                Pending = group.Count(item => item.Status == RequestStatus.Pending)
             })
             .ToList();
     }

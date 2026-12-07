@@ -55,7 +55,7 @@ public class ReportExporterTests
     }
 
     [Fact]
-    public void ToPdf_ReturnsAPdfFile()
+    public void PdfExporter_ReturnsAPdfFile()
     {
         byte[] file = new PdfReportExporter().Export(SampleData());
 
@@ -65,7 +65,7 @@ public class ReportExporterTests
     }
 
     [Fact]
-    public void ToPdf_WorksWithoutAnyData()
+    public void PdfExporter_WorksWithoutAnyData()
     {
         byte[] file = new PdfReportExporter().Export(new ReportData());
 
@@ -73,7 +73,7 @@ public class ReportExporterTests
     }
 
     [Fact]
-    public void ToExcel_ContainsTheSheetsAndTheStandings()
+    public void ExcelExporter_ContainsTheSheetsAndTheStandings()
     {
         byte[] file = new ExcelReportExporter().Export(SampleData());
 
@@ -94,7 +94,7 @@ public class ReportExporterTests
     }
 
     [Fact]
-    public void ToExcel_WorksWithoutAnyData()
+    public void ExcelExporter_WorksWithoutAnyData()
     {
         byte[] file = new ExcelReportExporter().Export(new ReportData());
 
