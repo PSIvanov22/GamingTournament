@@ -1,0 +1,29 @@
+### Web API (задание 9-бис)
+### В Rider: стартирай сайта (▶), после натисни зелената стрелка
+### до всяка заявка - отговорът (JSON) се отваря вдясно
+
+@host = http://localhost:5222
+
+### Всички турнири
+GET {{host}}/api/tournaments
+
+### Един турнир (Autumn Cup)
+GET {{host}}/api/tournaments/1
+
+### Несъществуващ турнир -> 404
+GET {{host}}/api/tournaments/999
+
+### Всички мачове
+GET {{host}}/api/matches
+
+### Мачовете на турнир 1
+GET {{host}}/api/matches?tournamentId=1
+
+### Само изиграните мачове на турнир 1
+GET {{host}}/api/matches?tournamentId=1&status=Finished
+
+### Всички отбори
+GET {{host}}/api/teams
+
+### Един отбор
+GET {{host}}/api/teams/1
