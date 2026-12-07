@@ -130,7 +130,15 @@ else
         {
             <tr>
                 <td>
-                    <strong>@team.Name</strong>
+                    <div class="d-flex align-items-center gap-2">
+                        @if (team.LogoPath != null)
+                        {
+                            <img src="@team.LogoPath"
+                                 alt="Лого на @team.Name"
+                                 class="team-logo" />
+                        }
+                        <strong>@team.Name</strong>
+                    </div>
                 </td>
 
                 <td>

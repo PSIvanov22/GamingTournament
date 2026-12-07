@@ -97,6 +97,17 @@ builder.Services.AddControllersWithViews();
 // Справки (Задание 7)
 builder.Services.AddScoped<IReportService, ReportService>();
 
+// Експорт на справки (Задание 10): Strategy + Factory.
+// Три стратегии с един и същ интерфейс; фабриката получава всички.
+// Нов формат = нов клас + един ред тук
+builder.Services.AddSingleton<IReportExporter, PdfReportExporter>();
+builder.Services.AddSingleton<IReportExporter, ExcelReportExporter>();
+builder.Services.AddSingleton<IReportExporter, CsvReportExporter>();
+builder.Services.AddSingleton<ReportExporterFactory>();
+
+// Логата на отборите във wwwroot/uploads/teams (Задание 5)
+builder.Services.AddSingleton<TeamLogoStorage>();
+
 var app = builder.Build();
 
 using (IServiceScope scope = app.Services.CreateScope())
@@ -117,6 +128,9 @@ using (IServiceScope scope = app.Services.CreateScope())
         // EnsureCreated не добавя нови таблици към вече съществуваща
         // база, затова журналът на грешките се създава отделно
         await DatabaseUpgrades.EnsureErrorLogsTableAsync(context);
+
+        // и колоната Teams.LogoPath (SQL Server я получава с миграция)
+        await DatabaseUpgrades.EnsureTeamLogoColumnAsync(context);
     }
     else
     {

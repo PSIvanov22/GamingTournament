@@ -1,5 +1,6 @@
 ﻿using GamingTournament.Data;
 using GamingTournament.Models;
+using GamingTournament.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -17,14 +18,18 @@ public class TeamsController : Controller
 
     private readonly ILogger<TeamsController> _logger;
 
+    private readonly TeamLogoStorage _logos;
+
     public TeamsController(
         ApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
-        ILogger<TeamsController> logger)
+        ILogger<TeamsController> logger,
+        TeamLogoStorage logos)
     {
         _context = context;
         _userManager = userManager;
         _logger = logger;
+        _logos = logos;
     }
 
     [AllowAnonymous]
@@ -164,7 +169,9 @@ public class TeamsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(
         // Bind: без CoachId - треньор се назначава само чрез заявка
-        [Bind("Name,Country,FoundedYear")] Team team)
+        [Bind("Name,Country,FoundedYear")] Team team,
+        // <input type="file" name="logo"> - по избор
+        IFormFile? logo)
     {
         // Name is UNIQUE in the database - without this check
         // a duplicate would crash on SaveChanges
@@ -178,9 +185,26 @@ public class TeamsController : Controller
                 "Вече има отбор с това име.");
         }
 
+        if (logo != null)
+        {
+            string? logoError = LogoValidator.Validate(logo);
+
+            if (logoError != null)
+            {
+                ModelState.AddModelError("logo", logoError);
+            }
+        }
+
         if (!ModelState.IsValid)
         {
             return View(team);
+        }
+
+        // файлът се записва чак когато всичко е проверено -
+        // иначе при грешка в името на диска остава "сираче"
+        if (logo != null)
+        {
+            team.LogoPath = await _logos.SaveAsync(logo);
         }
 
         _context.Teams.Add(team);
@@ -213,7 +237,8 @@ public class TeamsController : Controller
     public async Task<IActionResult> Edit(
         int id,
         // без CoachId - треньорът се сменя само чрез заявки
-        [Bind("Id,Name,Country,FoundedYear")] Team team)
+        [Bind("Id,Name,Country,FoundedYear")] Team team,
+        IFormFile? logo)
     {
         if (id != team.Id)
         {
@@ -242,8 +267,22 @@ public class TeamsController : Controller
                 "Вече има отбор с това име.");
         }
 
+        if (logo != null)
+        {
+            string? logoError = LogoValidator.Validate(logo);
+
+            if (logoError != null)
+            {
+                ModelState.AddModelError("logo", logoError);
+            }
+        }
+
         if (!ModelState.IsValid)
         {
+            // формата не изпраща LogoPath - за да се вижда
+            // текущото лого, го взимаме от базата
+            team.LogoPath = existing.LogoPath;
+
             return View(team);
         }
 
@@ -251,8 +290,20 @@ public class TeamsController : Controller
         existing.Country = team.Country;
         existing.FoundedYear = team.FoundedYear;
 
+        // ново лого: записваме новия файл, а старият се трие
+        // след успешния запис в базата
+        string? oldLogo = null;
+
+        if (logo != null)
+        {
+            oldLogo = existing.LogoPath;
+            existing.LogoPath = await _logos.SaveAsync(logo);
+        }
+
         // existing се следи от EF: SaveChanges намира промените сам
         await _context.SaveChangesAsync();
+
+        _logos.Delete(oldLogo);
 
         TempData["SuccessMessage"] =
             "Отборът беше редактиран успешно.";
@@ -293,6 +344,9 @@ public class TeamsController : Controller
         _context.Teams.Remove(team);
 
         await _context.SaveChangesAsync();
+
+        // и файлът с логото - иначе остава на диска завинаги
+        _logos.Delete(team.LogoPath);
 
         TempData["SuccessMessage"] =
             "Отборът беше изтрит.";

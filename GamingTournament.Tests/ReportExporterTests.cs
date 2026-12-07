@@ -57,7 +57,7 @@ public class ReportExporterTests
     [Fact]
     public void ToPdf_ReturnsAPdfFile()
     {
-        byte[] file = ReportExporter.ToPdf(SampleData());
+        byte[] file = new PdfReportExporter().Export(SampleData());
 
         // every PDF starts with "%PDF"
         Assert.True(file.Length > 4);
@@ -67,7 +67,7 @@ public class ReportExporterTests
     [Fact]
     public void ToPdf_WorksWithoutAnyData()
     {
-        byte[] file = ReportExporter.ToPdf(new ReportData());
+        byte[] file = new PdfReportExporter().Export(new ReportData());
 
         Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(file, 0, 4));
     }
@@ -75,7 +75,7 @@ public class ReportExporterTests
     [Fact]
     public void ToExcel_ContainsTheSheetsAndTheStandings()
     {
-        byte[] file = ReportExporter.ToExcel(SampleData());
+        byte[] file = new ExcelReportExporter().Export(SampleData());
 
         using MemoryStream stream = new MemoryStream(file);
         using XLWorkbook workbook = new XLWorkbook(stream);
@@ -96,7 +96,7 @@ public class ReportExporterTests
     [Fact]
     public void ToExcel_WorksWithoutAnyData()
     {
-        byte[] file = ReportExporter.ToExcel(new ReportData());
+        byte[] file = new ExcelReportExporter().Export(new ReportData());
 
         // an .xlsx is a zip archive: starts with "PK"
         Assert.Equal("PK", System.Text.Encoding.ASCII.GetString(file, 0, 2));

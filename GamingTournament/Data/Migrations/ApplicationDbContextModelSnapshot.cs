@@ -249,6 +249,10 @@ namespace GamingTournament.Data.Migrations
                     b.Property<int?>("FoundedYear")
                         .HasColumnType("int");
 
+                    b.Property<string>("LogoPath")
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)

@@ -37,4 +37,29 @@ public static class DatabaseUpgrades
             CREATE INDEX IF NOT EXISTS ""IX_ErrorLogs_CreatedOn""
             ON ""ErrorLogs"" (""CreatedOn"");");
     }
+
+    // Teams.LogoPath came later (team logos) - an old .db file
+    // doesn't have the column, so add it once
+    public static async Task EnsureTeamLogoColumnAsync(
+        ApplicationDbContext context)
+    {
+        if (!context.Database.IsSqlite())
+        {
+            return;
+        }
+
+        // SQLite has no "ADD COLUMN IF NOT EXISTS" - ask first
+        int columns = await context.Database
+            .SqlQueryRaw<int>(@"
+                SELECT COUNT(*) AS ""Value""
+                FROM pragma_table_info('Teams')
+                WHERE name = 'LogoPath'")
+            .SingleAsync();
+
+        if (columns == 0)
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                @"ALTER TABLE ""Teams"" ADD COLUMN ""LogoPath"" TEXT NULL;");
+        }
+    }
 }

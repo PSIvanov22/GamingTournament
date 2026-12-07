@@ -40,20 +40,20 @@
         </button>
     </form>
 
+    @* един бутон за всяка стратегия от ReportExporterFactory -
+       нов формат се появява тук сам *@
     <div class="d-flex gap-2">
-        <a asp-controller="Reports"
-           asp-action="ExportPdf"
-           asp-route-tournamentId="@selectedId"
-           class="btn btn-danger">
-            Изтегли PDF
-        </a>
-
-        <a asp-controller="Reports"
-           asp-action="ExportExcel"
-           asp-route-tournamentId="@selectedId"
-           class="btn btn-success">
-            Изтегли Excel
-        </a>
+        @foreach (GamingTournament.Services.IReportExporter exporter
+                  in ViewBag.Exporters)
+        {
+            <a asp-controller="Reports"
+               asp-action="Export"
+               asp-route-format="@exporter.Format"
+               asp-route-tournamentId="@selectedId"
+               class="btn btn-outline-primary">
+                Изтегли @exporter.DisplayName
+            </a>
+        }
     </div>
 </div>
 

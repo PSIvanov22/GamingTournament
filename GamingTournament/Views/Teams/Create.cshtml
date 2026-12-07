@@ -18,7 +18,8 @@
 
         <form asp-controller="Teams"
               asp-action="Create"
-              method="post">
+              method="post"
+              enctype="multipart/form-data">
 
             <div asp-validation-summary="ModelOnly"
                  class="text-danger">
@@ -63,6 +64,25 @@
 
                 <span asp-validation-for="FoundedYear"
                       class="text-danger">
+                </span>
+            </div>
+
+            @* enctype="multipart/form-data" на формата - без него
+               браузърът изпраща само името на файла, не съдържанието *@
+            <div class="mb-3">
+                <label for="logo" class="form-label">
+                    Лого (PNG или JPG, до 2 MB)
+                </label>
+
+                <input type="file"
+                       id="logo"
+                       name="logo"
+                       accept=".png,.jpg,.jpeg"
+                       class="form-control" />
+
+                @* грешката от LogoValidator (ключ "logo" в ModelState) *@
+                <span class="text-danger">
+                    @ViewData.ModelState["logo"]?.Errors.FirstOrDefault()?.ErrorMessage
                 </span>
             </div>
 

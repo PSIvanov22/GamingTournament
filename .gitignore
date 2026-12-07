@@ -492,3 +492,5 @@ GamingTournament/logs/
 *.db-wal
 appsettings.Local.json
 
+# качените лога - не са код, всеки компютър има свои
+GamingTournament/wwwroot/uploads/
